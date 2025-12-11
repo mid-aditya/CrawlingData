@@ -1,0 +1,5 @@
+instaloader
+facebook-scraper
+pandas
+flask
+lxml_html_clean
