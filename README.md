@@ -1,6 +1,6 @@
 # Sygma Data Crawler
 
-Web app untuk crawling data publik **Instagram** dan **Facebook**, dengan:
+Web app untuk crawling data publik **Instagram**, **Facebook**, dan **YouTube**, dengan:
 - **Background jobs** — crawling berjalan di thread terpisah, UI menampilkan progress live tanpa memblokir request.
 - **Output siap-CMS** — data dinormalisasi ke schema konten yang sama untuk semua platform, bisa langsung dikonsumsi web CMS sebagai "trending content".
 - **Keamanan** — validasi filename anti path-traversal, debug mode opt-in, sanitasi XSS di frontend.
@@ -46,7 +46,7 @@ App otomatis membaca file `.env` (kalau ada) di samping `app.py`. Salin
 
 | Endpoint | Deskripsi |
 |---|---|
-| `POST /api/crawl` | Mulai job. Body: `{platform, target, max_posts?/pages?}` → `202 {job}` |
+| `POST /api/crawl` | Mulai job. Body: `{platform, target, max_posts?/pages?/max_videos?}` → `202 {job}` |
 | `GET /api/jobs` | Daftar 50 job terbaru |
 | `GET /api/jobs/<id>` | Status & progress satu job |
 | `GET /api/files` | Daftar file CSV (nama, ukuran, waktu, platform) |
@@ -69,6 +69,7 @@ Semua platform dinormalisasi ke satu schema lewat `normalize.py`:
   "likes": 1505,
   "comments": 57,
   "shares": 0,
+  "views": 152000,
   "engagement": 1562,
   "hashtags": ["BRI", "HUT130BRI"],
   "media_url": "https://...",
@@ -78,8 +79,14 @@ Semua platform dinormalisasi ke satu schema lewat `normalize.py`:
 }
 ```
 
+Field `views` khusus platform video (YouTube, TikTok, dsb.) — platform lain
+otomatis bernilai `0`. `engagement` = likes + comments + shares (konsisten
+antar platform, tidak menyertakan views).
+
 Menambah platform baru = buat crawler dengan output record dict + pakai
 `normalize.normalize_record()` — sisanya (API, UI, feed) otomatis bekerja.
+Contoh lengkap: `youtube_crawler.py` (pakai yt-dlp, tanpa login, metadata
+views/likes/comments lengkap).
 
 ## Struktur proyek
 
@@ -88,6 +95,7 @@ app.py                  # Flask: routes, background job system, security
 normalize.py            # Normalisasi record → schema konten CMS-ready
 instagram_crawler.py    # Crawler Instagram (instaloader, login opsional)
 facebook_crawler.py     # Crawler Facebook (facebook-scraper)
+youtube_crawler.py      # Crawler YouTube (yt-dlp, tanpa login)
 data/                   # Hasil crawl (CSV) — otomatis dibuat
 templates/  static/     # Frontend
 ```

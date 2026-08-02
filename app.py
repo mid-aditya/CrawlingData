@@ -77,7 +77,7 @@ app.config['MAX_CONTENT_LENGTH'] = 1 * 1024 * 1024  # 1 MB request body cap
 # ---------------------------------------------------------------------------
 
 SAFE_CSV_RE = re.compile(r'^[\w][\w.\- ]*\.csv$')  # unicode word chars + space/dot/dash; no slashes/quotes
-PLATFORMS = {'instagram', 'facebook'}
+PLATFORMS = {'instagram', 'facebook', 'youtube'}
 MAX_TARGET_LEN = 200
 
 
@@ -189,6 +189,15 @@ def _run_job(job_id, platform, target, params):
                         _update_progress(job_id, cur, total, msg),
                     output_dir=DATA_DIR,
                 )
+            elif platform == 'youtube':
+                from youtube_crawler import crawl_youtube
+                filename = crawl_youtube(
+                    target,
+                    max_videos=params.get('max_videos', 10),
+                    progress_callback=lambda cur, total=None, msg=None:
+                        _update_progress(job_id, cur, total, msg),
+                    output_dir=DATA_DIR,
+                )
             else:
                 from facebook_crawler import crawl_facebook
                 filename = crawl_facebook(
@@ -249,6 +258,11 @@ def run_crawl():
             params['max_posts'] = max(1, min(500, int(payload.get('max_posts', 50))))
         except (TypeError, ValueError):
             params['max_posts'] = 50
+    elif platform == 'youtube':
+        try:
+            params['max_videos'] = max(1, min(50, int(payload.get('max_videos', 10))))
+        except (TypeError, ValueError):
+            params['max_videos'] = 10
     else:
         try:
             params['pages'] = max(1, min(20, int(payload.get('pages', 2))))
@@ -307,6 +321,8 @@ def list_files():
             platform = 'instagram'
         elif name.startswith('facebook_'):
             platform = 'facebook'
+        elif name.startswith('youtube_'):
+            platform = 'youtube'
         else:
             platform = 'other'
         files.append({'name': name, 'size': size, 'modified': modified, 'platform': platform})

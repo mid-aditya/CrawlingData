@@ -8,6 +8,7 @@
     --accent-glow: rgba(99, 102, 241, 0.5);
     --instagram-grad: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
     --facebook-blue: #1877f2;
+    --youtube-red: #ff0000;
     --border-color: #334155;
     --success: #22c55e;
 }
@@ -191,6 +192,11 @@ nav {
 .facebook .card-icon {
     background: var(--facebook-blue);
     box-shadow: 0 5px 20px rgba(24, 119, 242, 0.4);
+}
+
+.youtube .card-icon {
+    background: var(--youtube-red);
+    box-shadow: 0 5px 20px rgba(255, 0, 0, 0.4);
 }
 
 .input-group {
@@ -662,6 +668,11 @@ input[type="number"]:focus {
 .file-platform.facebook {
     background: rgba(24, 119, 242, 0.15);
     color: #60a5fa;
+}
+
+.file-platform.youtube {
+    background: rgba(255, 0, 0, 0.15);
+    color: #f87171;
 }
 
 .file-name {
