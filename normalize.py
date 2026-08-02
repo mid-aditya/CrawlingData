@@ -70,6 +70,7 @@ def normalize_record(record, source_file=None):
     likes = _safe_int(record.get('likes'))
     comments = _safe_int(record.get('comments') or record.get('comments_count'))
     shares = _safe_int(record.get('shares'))
+    views = _safe_int(record.get('views'))
 
     permalink = (record.get('url') or record.get('post_url')
                  or record.get('link') or '')
@@ -85,6 +86,7 @@ def normalize_record(record, source_file=None):
         'likes': likes,
         'comments': comments,
         'shares': shares,
+        'views': views,
         'engagement': likes + comments + shares,
         'hashtags': extract_hashtags(text),
         'media_url': str(media_url),

@@ -27,6 +27,34 @@ DATA_DIR = os.path.join(BASE_DIR, 'data')
 os.makedirs(DATA_DIR, exist_ok=True)
 
 
+def _load_dotenv():
+    """Minimal .env loader (no third-party dependency).
+
+    Reads KEY=VALUE lines from a .env file next to this script into the
+    process environment, without overriding variables already set.
+    """
+    path = os.path.join(BASE_DIR, '.env')
+    if not os.path.isfile(path):
+        return
+    try:
+        with open(path, encoding='utf-8-sig') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith('#') or '=' not in line:
+                    continue
+                key, _, value = line.partition('=')
+                key = key.strip()
+                value = value.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = value
+    except OSError:
+        pass
+
+
+_load_dotenv()
+
+
+
 def _migrate_legacy_csvs():
     """Move previously root-level crawl CSVs into the data directory (once)."""
     for path in glob.glob(os.path.join(BASE_DIR, '*.csv')):
@@ -49,7 +77,7 @@ app.config['MAX_CONTENT_LENGTH'] = 1 * 1024 * 1024  # 1 MB request body cap
 # ---------------------------------------------------------------------------
 
 SAFE_CSV_RE = re.compile(r'^[\w][\w.\- ]*\.csv$')  # unicode word chars + space/dot/dash; no slashes/quotes
-PLATFORMS = {'instagram', 'facebook'}
+PLATFORMS = {'instagram', 'facebook', 'youtube'}
 MAX_TARGET_LEN = 200
 
 
@@ -161,6 +189,15 @@ def _run_job(job_id, platform, target, params):
                         _update_progress(job_id, cur, total, msg),
                     output_dir=DATA_DIR,
                 )
+            elif platform == 'youtube':
+                from youtube_crawler import crawl_youtube
+                filename = crawl_youtube(
+                    target,
+                    max_videos=params.get('max_videos', 10),
+                    progress_callback=lambda cur, total=None, msg=None:
+                        _update_progress(job_id, cur, total, msg),
+                    output_dir=DATA_DIR,
+                )
             else:
                 from facebook_crawler import crawl_facebook
                 filename = crawl_facebook(
@@ -221,6 +258,11 @@ def run_crawl():
             params['max_posts'] = max(1, min(500, int(payload.get('max_posts', 50))))
         except (TypeError, ValueError):
             params['max_posts'] = 50
+    elif platform == 'youtube':
+        try:
+            params['max_videos'] = max(1, min(50, int(payload.get('max_videos', 10))))
+        except (TypeError, ValueError):
+            params['max_videos'] = 10
     else:
         try:
             params['pages'] = max(1, min(20, int(payload.get('pages', 2))))
@@ -279,6 +321,8 @@ def list_files():
             platform = 'instagram'
         elif name.startswith('facebook_'):
             platform = 'facebook'
+        elif name.startswith('youtube_'):
+            platform = 'youtube'
         else:
             platform = 'other'
         files.append({'name': name, 'size': size, 'modified': modified, 'platform': platform})

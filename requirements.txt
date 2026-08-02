@@ -1,5 +1,6 @@
 instaloader
 facebook-scraper
+yt-dlp
 pandas
 flask
 lxml_html_clean

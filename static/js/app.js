@@ -38,11 +38,11 @@ function showSection(sectionId) {
 // ---------------------------------------------------------------------------
 
 async function startCrawl(platform) {
-    const targetId = platform === 'instagram' ? 'ig-target' : 'fb-target';
-    const target = document.getElementById(targetId).value.trim();
+    const targetIds = { instagram: 'ig-target', facebook: 'fb-target', youtube: 'yt-target' };
+    const target = document.getElementById(targetIds[platform]).value.trim();
 
     if (!target) {
-        alert('Please enter a target username or page.');
+        alert('Please enter a target username, page, or channel.');
         return;
     }
 
@@ -50,6 +50,9 @@ async function startCrawl(platform) {
     if (platform === 'instagram') {
         const maxPosts = parseInt(document.getElementById('ig-max-posts').value, 10);
         if (!isNaN(maxPosts) && maxPosts > 0) payload.max_posts = Math.min(maxPosts, 500);
+    } else if (platform === 'youtube') {
+        const maxVideos = parseInt(document.getElementById('yt-max-videos').value, 10);
+        if (!isNaN(maxVideos) && maxVideos > 0) payload.max_videos = Math.min(maxVideos, 50);
     } else {
         const pages = parseInt(document.getElementById('fb-pages').value, 10);
         if (!isNaN(pages) && pages > 0) payload.pages = Math.min(pages, 20);
@@ -239,7 +242,7 @@ async function loadFile(filename, element) {
 
 const CONTENT_COLUMNS = [
     'platform', 'author', 'published_at', 'text', 'likes', 'comments',
-    'shares', 'engagement', 'hashtags', 'is_video', 'permalink'
+    'shares', 'views', 'engagement', 'hashtags', 'is_video', 'permalink'
 ];
 
 function renderTable(data, normalized) {
