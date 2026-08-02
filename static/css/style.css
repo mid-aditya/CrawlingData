@@ -231,6 +231,10 @@ input[type="text"]:focus {
     font-size: 1rem;
     cursor: pointer;
     transition: all 0.3s;
+    display: inline-block;
+    text-align: center;
+    text-decoration: none;
+    color: white;
 }
 
 .btn-primary {
@@ -408,4 +412,279 @@ tr:hover {
 
 .hidden {
     display: none !important;
+}
+
+/* Number inputs */
+input[type="number"] {
+    width: 100%;
+    padding: 0.8rem 1rem;
+    background-color: var(--bg-dark);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    color: white;
+    font-family: inherit;
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.3s;
+}
+
+input[type="number"]:focus {
+    border-color: var(--accent-primary);
+}
+
+.input-row {
+    display: flex;
+    gap: 1rem;
+}
+
+.input-row > div {
+    flex: 1;
+}
+
+/* Status area variants + progress bar */
+.status-area {
+    align-items: flex-start;
+}
+
+.status-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.status-area.status-error {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: #ef4444;
+    color: #ef4444;
+}
+
+.status-area.status-error .loader {
+    border-color: #ef4444;
+    border-top-color: transparent;
+}
+
+.status-area.status-success {
+    background: rgba(34, 197, 94, 0.1);
+    border-color: var(--success);
+    color: var(--success);
+}
+
+.progress-track {
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 0;
+    background: var(--success);
+    border-radius: 999px;
+    transition: width 0.4s ease;
+}
+
+.progress-fill.indeterminate {
+    animation: indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes indeterminate {
+    0% {
+        margin-left: -30%;
+    }
+    100% {
+        margin-left: 100%;
+    }
+}
+
+/* Recent Jobs */
+.jobs-card {
+    margin-top: 2rem;
+    padding: 1.5rem;
+}
+
+.jobs-card h3 {
+    margin-bottom: 1rem;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.job-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    max-height: 260px;
+    overflow-y: auto;
+}
+
+.job-item {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.7rem 1rem;
+    background-color: var(--bg-dark);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    font-size: 0.9rem;
+    flex-wrap: wrap;
+}
+
+.job-item.empty {
+    color: var(--text-secondary);
+    justify-content: center;
+}
+
+.job-badge {
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: capitalize;
+    background: rgba(100, 116, 139, 0.2);
+    color: var(--text-secondary);
+}
+
+.job-badge.queued {
+    background: rgba(245, 158, 11, 0.15);
+    color: #f59e0b;
+}
+
+.job-badge.running {
+    background: rgba(99, 102, 241, 0.15);
+    color: #818cf8;
+    animation: pulse 1.6s ease-in-out infinite;
+}
+
+.job-badge.completed {
+    background: rgba(34, 197, 94, 0.15);
+    color: var(--success);
+}
+
+.job-badge.failed {
+    background: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+}
+
+@keyframes pulse {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
+.job-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.job-meta strong {
+    text-transform: capitalize;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.job-target {
+    font-weight: 600;
+    word-break: break-all;
+}
+
+.job-detail {
+    margin-left: auto;
+    color: var(--text-secondary);
+    text-align: right;
+    word-break: break-all;
+}
+
+/* Data explorer: actions + view toggle */
+.table-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+}
+
+.view-toggle {
+    display: flex;
+    background: var(--bg-dark);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 3px;
+}
+
+.view-toggle .btn {
+    width: auto;
+    padding: 0.4rem 1rem;
+    font-size: 0.85rem;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-secondary);
+}
+
+.view-toggle .btn:hover {
+    color: white;
+}
+
+.view-toggle .btn.active {
+    background: var(--accent-primary);
+    color: white;
+    box-shadow: 0 0 10px var(--accent-glow);
+}
+
+/* File list chips */
+.file-grid li {
+    align-items: flex-start;
+}
+
+.file-platform {
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    background: rgba(100, 116, 139, 0.2);
+    color: var(--text-secondary);
+}
+
+.file-platform.instagram {
+    background: rgba(220, 39, 67, 0.15);
+    color: #f472b6;
+}
+
+.file-platform.facebook {
+    background: rgba(24, 119, 242, 0.15);
+    color: #60a5fa;
+}
+
+.file-name {
+    word-break: break-all;
+}
+
+/* Table tweaks */
+.cell-link {
+    color: var(--accent-primary);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.cell-link:hover {
+    text-decoration: underline;
+}
+
+.col-text {
+    max-width: 420px;
+    white-space: normal;
+    word-break: break-word;
+}
+
+th {
+    white-space: nowrap;
 }

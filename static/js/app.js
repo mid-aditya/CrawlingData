@@ -1,114 +1,286 @@
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function escapeHtml(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function isHttpUrl(value) {
+    return typeof value === 'string' && /^https?:\/\//i.test(value);
+}
+
+let currentFile = null;
+let viewMode = 'raw';
+
+// ---------------------------------------------------------------------------
+// Navigation
+// ---------------------------------------------------------------------------
+
 function showSection(sectionId) {
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
     document.getElementById(sectionId).classList.add('active');
-    
+
     document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
     event.currentTarget.classList.add('active');
 
-    if(sectionId === 'data') {
-        loadFileList();
-    }
+    if (sectionId === 'dashboard') loadJobs();
+    if (sectionId === 'data') loadFileList();
 }
+
+// ---------------------------------------------------------------------------
+// Crawl control (background jobs)
+// ---------------------------------------------------------------------------
 
 async function startCrawl(platform) {
     const targetId = platform === 'instagram' ? 'ig-target' : 'fb-target';
-    const target = document.getElementById(targetId).value;
+    const target = document.getElementById(targetId).value.trim();
 
-    if(!target) {
+    if (!target) {
         alert('Please enter a target username or page.');
         return;
     }
 
-    const statusArea = document.getElementById('status-area');
-    const statusText = document.getElementById('status-text');
-    statusArea.classList.remove('hidden');
-    statusText.textContent = `Crawling ${platform} target "${target}"... This may take a moment.`;
+    const payload = { platform, target };
+    if (platform === 'instagram') {
+        const maxPosts = parseInt(document.getElementById('ig-max-posts').value, 10);
+        if (!isNaN(maxPosts) && maxPosts > 0) payload.max_posts = Math.min(maxPosts, 500);
+    } else {
+        const pages = parseInt(document.getElementById('fb-pages').value, 10);
+        if (!isNaN(pages) && pages > 0) payload.pages = Math.min(pages, 20);
+    }
+
+    showStatus('running', `Queuing crawl for ${platform} target "${target}"...`, 0);
 
     try {
         const response = await fetch('/api/crawl', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ platform, target })
+            body: JSON.stringify(payload)
         });
-        
         const data = await response.json();
-        
-        if(data.status === 'success') {
-            statusText.textContent = `Success! Data saved to ${data.file}`;
-            setTimeout(() => statusArea.classList.add('hidden'), 5000);
-        } else {
-            statusText.textContent = `Error: ${data.message}`;
+
+        if (response.status !== 202 || !data.job) {
+            showStatus('error', data.message || data.error || 'Failed to start crawl');
+            return;
         }
+        loadJobs();
+        pollJob(data.job.id);
     } catch (error) {
-        statusText.textContent = `System Error: ${error}`;
+        showStatus('error', `System error: ${error}`);
     }
 }
 
-async function loadFileList() {
-    const list = document.getElementById('file-list');
-    list.innerHTML = '<li>Loading...</li>';
-    
+async function pollJob(jobId) {
     try {
-        const response = await fetch('/api/files');
-        const files = await response.json();
-        
+        const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
+        const job = await response.json();
+
+        if (response.status !== 200 || !job.id) {
+            showStatus('error', job.error || 'Job not found');
+            return;
+        }
+        renderJobStatus(job);
+
+        if (job.status === 'queued' || job.status === 'running') {
+            setTimeout(() => pollJob(jobId), 1500);
+        } else {
+            loadJobs();
+        }
+    } catch (error) {
+        showStatus('error', `System error: ${error}`);
+    }
+}
+
+function renderJobStatus(job) {
+    const scraped = job.scraped || 0;
+
+    if (job.status === 'queued') {
+        showStatus('running', `Queued — waiting to start (${job.platform}: ${job.target})`, 0);
+    } else if (job.status === 'running') {
+        if (job.total) {
+            const pct = Math.min(100, Math.round((scraped / job.total) * 100));
+            showStatus('running', `Crawling ${job.target} — ${scraped}/${job.total} items (${pct}%)`, pct);
+        } else {
+            showStatus('running', `Crawling ${job.target} — ${scraped} items collected so far...`, null);
+        }
+    } else if (job.status === 'completed') {
+        showStatus('success', `Success! ${scraped} items saved to ${job.filename}`, 100);
+        setTimeout(() => hideStatus(), 8000);
+    } else {
+        showStatus('error', `Error: ${job.error || 'Crawl failed'}`);
+    }
+}
+
+function showStatus(type, message, progress) {
+    const area = document.getElementById('status-area');
+    const text = document.getElementById('status-text');
+    const fill = document.getElementById('progress-fill');
+
+    area.classList.remove('hidden', 'status-success', 'status-error', 'indeterminate');
+    if (type === 'success') area.classList.add('status-success');
+    if (type === 'error') area.classList.add('status-error');
+
+    text.textContent = message;
+
+    if (progress == null) {
+        fill.classList.add('indeterminate');
+        fill.style.width = '30%';
+    } else {
+        fill.classList.remove('indeterminate');
+        fill.style.width = `${Math.max(0, Math.min(100, progress))}%`;
+    }
+}
+
+function hideStatus() {
+    document.getElementById('status-area').classList.add('hidden');
+}
+
+async function loadJobs() {
+    const list = document.getElementById('job-list');
+    try {
+        const response = await fetch('/api/jobs');
+        const jobs = await response.json();
+
+        if (!jobs.length) {
+            list.innerHTML = '<li class="job-item empty">No crawl jobs yet. Start one above.</li>';
+            return;
+        }
         list.innerHTML = '';
-        files.forEach(file => {
+        jobs.forEach(job => {
+            const detail = job.filename || job.message || job.error || `${job.scraped} items`;
             const li = document.createElement('li');
-            li.textContent = file;
-            li.onclick = () => loadFile(file, li);
+            li.className = 'job-item';
+            li.innerHTML =
+                `<span class="job-badge ${escapeHtml(job.status)}">${escapeHtml(job.status)}</span>` +
+                `<span class="job-meta"><strong>${escapeHtml(job.platform)}</strong>` +
+                `<span class="job-target">${escapeHtml(job.target)}</span></span>` +
+                `<span class="job-detail">${escapeHtml(detail)}</span>`;
             list.appendChild(li);
         });
     } catch (error) {
-        list.innerHTML = '<li>Error loading files</li>';
+        list.innerHTML = '<li class="job-item empty">Error loading jobs</li>';
     }
+}
+
+// ---------------------------------------------------------------------------
+// Data Explorer
+// ---------------------------------------------------------------------------
+
+async function loadFileList() {
+    const list = document.getElementById('file-list');
+    list.innerHTML = '<li class="empty">Loading...</li>';
+
+    try {
+        const response = await fetch('/api/files');
+        const files = await response.json();
+
+        if (!files.length) {
+            list.innerHTML = '<li class="empty">No CSV files yet. Run a crawl first.</li>';
+            return;
+        }
+        list.innerHTML = '';
+        files.forEach(file => {
+            const li = document.createElement('li');
+            li.innerHTML =
+                `<span class="file-platform ${escapeHtml(file.platform)}">${escapeHtml(file.platform)}</span>` +
+                `<span class="file-name">${escapeHtml(file.name)}</span>`;
+            li.onclick = () => loadFile(file.name, li);
+            list.appendChild(li);
+        });
+    } catch (error) {
+        list.innerHTML = '<li class="empty">Error loading files</li>';
+    }
+}
+
+function setViewMode(mode) {
+    viewMode = mode;
+    document.querySelectorAll('.view-toggle .btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+    });
+    if (currentFile) loadFile(currentFile, null);
 }
 
 async function loadFile(filename, element) {
-    // Highlight active
-    document.querySelectorAll('#file-list li').forEach(li => li.classList.remove('active'));
-    element.classList.add('active');
-    
+    currentFile = filename;
+
+    if (element) {
+        document.querySelectorAll('#file-list li').forEach(li => li.classList.remove('active'));
+        element.classList.add('active');
+    }
+
     document.getElementById('current-file-name').textContent = filename;
-    const tableHead = document.querySelector('#data-table thead');
-    const tableBody = document.querySelector('#data-table tbody');
-    
-    tableHead.innerHTML = '<tr><th>Loading...</th></tr>';
-    tableBody.innerHTML = '';
+
+    const downloadBtn = document.getElementById('download-btn');
+    downloadBtn.classList.remove('hidden');
+    downloadBtn.href = `/api/download/${encodeURIComponent(filename)}`;
+
+    setTableLoading();
 
     try {
-        const response = await fetch(`/api/data/${filename}`);
+        const endpoint = viewMode === 'content' ? 'content' : 'data';
+        const response = await fetch(`/api/${endpoint}/${encodeURIComponent(filename)}`);
         const data = await response.json();
-        
-        if(data.error) {
-            tableHead.innerHTML = `<tr><th>Error: ${data.error}</th></tr>`;
+
+        if (data.error) {
+            setTableMessage(`Error: ${escapeHtml(data.error)}`);
             return;
         }
-
-        // Render Header
-        let headerHTML = '<tr>';
-        data.columns.forEach(col => {
-            headerHTML += `<th>${col}</th>`;
-        });
-        headerHTML += '</tr>';
-        tableHead.innerHTML = headerHTML;
-
-        // Render Body
-        let bodyHTML = '';
-        data.rows.forEach(row => {
-            bodyHTML += '<tr>';
-            data.columns.forEach(col => {
-                let cellData = row[col];
-                if(cellData && String(cellData).startsWith('http')) {
-                    cellData = `<a href="${cellData}" target="_blank" style="color: var(--accent-primary)">Link</a>`;
-                }
-                bodyHTML += `<td>${cellData !== null ? cellData : ''}</td>`;
-            });
-            bodyHTML += '</tr>';
-        });
-        tableBody.innerHTML = bodyHTML;
-
+        renderTable(data, viewMode === 'content');
     } catch (error) {
-        tableHead.innerHTML = `<tr><th>Error loading data</th></tr>`;
+        setTableMessage('Error loading data');
     }
 }
+
+const CONTENT_COLUMNS = [
+    'platform', 'author', 'published_at', 'text', 'likes', 'comments',
+    'shares', 'engagement', 'hashtags', 'is_video', 'permalink'
+];
+
+function renderTable(data, normalized) {
+    const items = normalized ? (data.items || []) : data.rows;
+    const columns = normalized ? CONTENT_COLUMNS : data.columns;
+
+    if (!columns || !items.length) {
+        setTableMessage('No rows to display.');
+        return;
+    }
+
+    const thead = document.querySelector('#data-table thead');
+    const tbody = document.querySelector('#data-table tbody');
+
+    thead.innerHTML = '<tr>' + columns.map(c => `<th>${escapeHtml(c)}</th>`).join('') + '</tr>';
+
+    const rows = items.map(item => {
+        const cells = columns.map(col => {
+            let value = item[col];
+            if (Array.isArray(value)) value = value.join(', ');
+            if (value == null || value === '') return '<td></td>';
+            if (isHttpUrl(value)) {
+                return `<td><a class="cell-link" href="${escapeHtml(value)}" target="_blank" rel="noopener noreferrer">Link</a></td>`;
+            }
+            return `<td class="col-text">${escapeHtml(value)}</td>`;
+        });
+        return `<tr>${cells.join('')}</tr>`;
+    });
+
+    tbody.innerHTML = rows.join('');
+}
+
+function setTableLoading() {
+    document.querySelector('#data-table thead').innerHTML = '<tr><th>Loading...</th></tr>';
+    document.querySelector('#data-table tbody').innerHTML = '';
+}
+
+function setTableMessage(message) {
+    document.querySelector('#data-table thead').innerHTML = `<tr><th>${message}</th></tr>`;
+    document.querySelector('#data-table tbody').innerHTML = '';
+}
+
+// Initial load
+loadJobs();

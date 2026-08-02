@@ -1,36 +1,96 @@
-# Social Media Crawlers
+# Sygma Data Crawler
 
-This project contains Python scripts to crawl data from Instagram and Facebook.
+Web app untuk crawling data publik **Instagram** dan **Facebook**, dengan:
+- **Background jobs** — crawling berjalan di thread terpisah, UI menampilkan progress live tanpa memblokir request.
+- **Output siap-CMS** — data dinormalisasi ke schema konten yang sama untuk semua platform, bisa langsung dikonsumsi web CMS sebagai "trending content".
+- **Keamanan** — validasi filename anti path-traversal, debug mode opt-in, sanitasi XSS di frontend.
 
 ## Prerequisites
 
-Install dependencies:
 ```bash
 pip install -r requirements.txt
 ```
 
-## Usage
+> Instagram dan Facebook menolak crawling anonim yang agresif. Untuk hasil terbaik
+> set kredensial (lihat bagian **Instagram login**). `facebook-scraper` tidak
+> dipelihara dan sering rusak karena perubahan Meta; crawler tetap jalan dan
+> melaporkan error yang jelas bila halaman tidak bisa diakses.
 
-### Instagram Crawler
-Crawls public profile data (posts, captions, likes).
+## Menjalankan
 
-Run:
 ```bash
-python instagram_crawler.py
+python app.py
+# lalu buka http://127.0.0.1:5000
 ```
-Enter the target username when prompted.
 
-### Facebook Crawler
-Crawls public page posts.
+Variabel environment opsional:
 
-Run:
-```bash
-python facebook_crawler.py
+| Variabel | Fungsi |
+|---|---|
+| `HOST` | Host bind (default `127.0.0.1`) |
+| `PORT` | Port (default `5000`) |
+| `FLASK_DEBUG` | Aktifkan debug mode (`1`/`true`). **Jangan** aktifkan di production. |
+| `INSTAGRAM_USERNAME` / `INSTAGRAM_PASSWORD` | Login Instagram untuk crawling yang lebih andal |
+
+## Cara kerja
+
+1. User memilih platform & target di Dashboard → `POST /api/crawl` → server membuat job (status `queued`) dan menjalankan crawler di **background thread** (maks. 2 crawler berjalan bersamaan).
+2. Frontend me-poll `GET /api/jobs/<id>` tiap 1,5 detik → progress bar & pesan status live.
+3. Hasil disimpan sebagai CSV di folder `data/` dan muncul di **Data Explorer**.
+
+## API
+
+| Endpoint | Deskripsi |
+|---|---|
+| `POST /api/crawl` | Mulai job. Body: `{platform, target, max_posts?/pages?}` → `202 {job}` |
+| `GET /api/jobs` | Daftar 50 job terbaru |
+| `GET /api/jobs/<id>` | Status & progress satu job |
+| `GET /api/files` | Daftar file CSV (nama, ukuran, waktu, platform) |
+| `GET /api/data/<file>` | Data mentah (columns + rows) |
+| `GET /api/content/<file>?limit=` | Konten **normalized** dari satu file |
+| `GET /api/content?limit=` | Feed konten normalized gabungan semua file, terurut tanggal |
+| `GET /api/download/<file>` | Unduh CSV |
+
+## Schema konten normalized (untuk CMS)
+
+Semua platform dinormalisasi ke satu schema lewat `normalize.py`:
+
+```json
+{
+  "platform": "instagram",
+  "content_id": "DSG6FDmEsG2",
+  "author": "bankbri_id",
+  "text": "caption postingan...",
+  "published_at": "2025-12-11T10:22:44",
+  "likes": 1505,
+  "comments": 57,
+  "shares": 0,
+  "engagement": 1562,
+  "hashtags": ["BRI", "HUT130BRI"],
+  "media_url": "https://...",
+  "permalink": "https://www.instagram.com/p/DSG6FDmEsG2/",
+  "is_video": false,
+  "source_file": "instagram_bankbri_id_20251211_125343.csv"
+}
 ```
-Enter the target page ID or name when prompted.
 
-## Important Notes
+Menambah platform baru = buat crawler dengan output record dict + pakai
+`normalize.normalize_record()` — sisanya (API, UI, feed) otomatis bekerja.
 
-- **Rate Limits**: Both platforms have strict rate limits. Do not use aggressively.
-- **Login**: `instaloader` supports login for better access, but this script uses public access by default.
-- **Data**: Data is saved to CSV files in the current directory.
+## Struktur proyek
+
+```
+app.py                  # Flask: routes, background job system, security
+normalize.py            # Normalisasi record → schema konten CMS-ready
+instagram_crawler.py    # Crawler Instagram (instaloader, login opsional)
+facebook_crawler.py     # Crawler Facebook (facebook-scraper)
+data/                   # Hasil crawl (CSV) — otomatis dibuat
+templates/  static/     # Frontend
+```
+
+## Catatan
+
+- Registry job tersimpan **in-memory** — job hilang saat server restart. Untuk
+  skala production, ganti dengan Redis/Celery.
+- Crawling platform pihak ketiga dapat melanggar ToS platform tersebut; gunakan
+  API resmi (Meta Graph API, Instagram Graph API) untuk kebutuhan komersial.

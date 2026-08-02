@@ -65,7 +65,13 @@
                         <h2>Instagram</h2>
                         <div class="input-group">
                             <label>Profile Username</label>
-                            <input type="text" id="ig-target" placeholder="e.g. nike">
+                            <input type="text" id="ig-target" placeholder="e.g. bankbri_id">
+                        </div>
+                        <div class="input-group input-row">
+                            <div>
+                                <label>Max Posts</label>
+                                <input type="number" id="ig-max-posts" min="1" max="500" value="50">
+                            </div>
                         </div>
                         <button class="btn btn-primary" onclick="startCrawl('instagram')">Start Crawl</button>
                     </div>
@@ -82,13 +88,31 @@
                             <label>Page ID / Name</label>
                             <input type="text" id="fb-target" placeholder="e.g. nintendo">
                         </div>
+                        <div class="input-group input-row">
+                            <div>
+                                <label>Pages</label>
+                                <input type="number" id="fb-pages" min="1" max="20" value="2">
+                            </div>
+                        </div>
                         <button class="btn btn-primary" onclick="startCrawl('facebook')">Start Crawl</button>
                     </div>
                 </div>
 
                 <div id="status-area" class="status-area hidden">
                     <div class="loader"></div>
-                    <span id="status-text">Processing...</span>
+                    <div class="status-body">
+                        <span id="status-text">Processing...</span>
+                        <div class="progress-track">
+                            <div id="progress-fill" class="progress-fill"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card jobs-card">
+                    <h3>Recent Jobs</h3>
+                    <ul id="job-list" class="job-list">
+                        <!-- Populated by JS -->
+                    </ul>
                 </div>
             </section>
 
@@ -96,7 +120,7 @@
             <section id="data" class="section">
                 <header class="section-header">
                     <h1>Data Explorer</h1>
-                    <p>View collected datasets</p>
+                    <p>View collected datasets — raw or normalized content (CMS-ready)</p>
                 </header>
 
                 <div class="data-layout-stacked">
@@ -110,7 +134,13 @@
                     <div class="table-section">
                         <div class="table-header">
                             <h3 id="current-file-name">Select a file to view data</h3>
-                            <button id="download-btn" class="btn btn-sm hidden">Download CSV</button>
+                            <div class="table-actions">
+                                <div class="view-toggle">
+                                    <button class="btn btn-sm active" data-mode="raw" onclick="setViewMode('raw')">Raw</button>
+                                    <button class="btn btn-sm" data-mode="content" onclick="setViewMode('content')">Content</button>
+                                </div>
+                                <a id="download-btn" class="btn btn-sm hidden" href="#">Download CSV</a>
+                            </div>
                         </div>
                         <div class="table-scroll">
                             <table id="data-table">
