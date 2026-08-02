@@ -32,9 +32,35 @@ Variabel environment opsional:
 | `PORT` | Port (default `5000`) |
 | `FLASK_DEBUG` | Aktifkan debug mode (`1`/`true`). **Jangan** aktifkan di production. |
 | `INSTAGRAM_USERNAME` / `INSTAGRAM_PASSWORD` | Login Instagram untuk crawling yang lebih andal (**wajib** — Instagram memblokir akses anonim) |
+| `YT_COOKIES_FROM_BROWSER` | Baca cookies YouTube langsung dari browser (`chrome`/`edge`/`firefox`/`brave`/`opera`/`vivaldi`, opsional `:Profile`) |
+| `YT_COOKIES_FILE` | Path ke file `cookies.txt` (Netscape format) hasil export ekstensi browser |
 
 App otomatis membaca file `.env` (kalau ada) di samping `app.py`. Salin
 `.env.example` → `.env` lalu isi kredensialnya.
+
+## Cookies YouTube (untuk konten terblokir usia/geografis)
+
+Data YouTube publik tidak butuh login. Gunakan cookies hanya bila channel/video
+diblokir usia atau geografis. **Pilih salah satu** cara di `.env`:
+
+1. **Baca dari browser terinstall** (termudah, tanpa ekstensi):
+   ```env
+   YT_COOKIES_FROM_BROWSER=chrome          # atau edge / firefox / brave / opera / vivaldi
+   YT_COOKIES_FROM_BROWSER=chrome:Default  # dengan profil tertentu
+   ```
+   ⚠️ Tutup browser dulu — cookies browser berbasis Chromium tidak bisa dibaca
+   saat browser sedang berjalan.
+
+2. **Export file `cookies.txt`** dengan ekstensi *"Get cookies.txt LOCALLY"*
+   (Chrome/Firefox/Edge): buka YouTube dalam keadaan login → klik ekstensi →
+   Export → simpan sebagai `.txt`, lalu:
+   ```env
+   YT_COOKIES_FILE=C:\path\ke\cookies.txt
+   ```
+
+> 🔒 **Keamanan**: file cookies berisi token sesi aktif — siapa pun yang punya
+> file itu dapat login sebagai Anda. Jangan pernah commit, share, atau upload
+> `cookies.txt`. Simpan di luar repo (file ini sudah masuk `.gitignore`).
 
 ## Cara kerja
 
@@ -95,7 +121,7 @@ app.py                  # Flask: routes, background job system, security
 normalize.py            # Normalisasi record → schema konten CMS-ready
 instagram_crawler.py    # Crawler Instagram (instaloader, login opsional)
 facebook_crawler.py     # Crawler Facebook (facebook-scraper)
-youtube_crawler.py      # Crawler YouTube (yt-dlp, tanpa login)
+youtube_crawler.py      # Crawler YouTube (yt-dlp, cookies opsional)
 data/                   # Hasil crawl (CSV) — otomatis dibuat
 templates/  static/     # Frontend
 ```

@@ -63,6 +63,46 @@ def _format_upload_date(value):
         return None
 
 
+def _apply_cookies(ydl_opts):
+    """
+    Attach YouTube cookies from environment config so age/geo-restricted or
+    private content can be accessed. Two mutually supported sources:
+
+      - YT_COOKIES_FILE=path            Netscape cookies.txt exported from a
+                                        browser (see README for the workflow).
+      - YT_COOKIES_FROM_BROWSER=chrome  Read cookies straight from an installed
+                                        browser profile (chrome/edge/firefox/
+                                        brave/opera/vivaldi, optional ':Profile').
+
+    YT_COOKIES_FILE wins when both are set. A missing file produces a clear
+    warning instead of failing silently (the crawl continues anonymously).
+    """
+    cookies_file = (os.environ.get('YT_COOKIES_FILE') or '').strip()
+    if cookies_file:
+        if not os.path.isfile(cookies_file):
+            print(f'WARNING: YT_COOKIES_FILE is set but file not found: '
+                  f'{cookies_file}. Falling back to other cookie sources.')
+        else:
+            ydl_opts['cookiefile'] = cookies_file
+            print(f'Using YouTube cookies from file: {cookies_file}')
+            return
+
+    browser = (os.environ.get('YT_COOKIES_FROM_BROWSER') or '').strip()
+    if browser:
+        # yt-dlp expects a tuple, e.g. ('chrome',) or ('chrome', 'Default').
+        parts = browser.split(':')
+        name = parts[0].strip().lower()
+        if not name:
+            print(f'WARNING: YT_COOKIES_FROM_BROWSER is set but has no browser '
+                  f'name ({browser!r}). Continuing without cookies.')
+            return
+        # Support BROWSER[:PROFILE[:KEYRING[:CONTAINER]]] for yt-dlp.
+        rest = [p.strip() for p in parts[1:]]
+        ydl_opts['cookiesfrombrowser'] = (name, *rest)
+        print(f'Using YouTube cookies from browser: {browser} '
+              f'(close the browser first for best results)')
+
+
 def crawl_youtube(target_channel, max_videos=10, progress_callback=None, output_dir='data'):
     """
     Crawl up to `max_videos` recent videos from a YouTube channel.
@@ -99,10 +139,7 @@ def crawl_youtube(target_channel, max_videos=10, progress_callback=None, output_
         'ignoreerrors': True,           # skip individual broken videos, keep going
         'noplaylist': False,
     }
-    # Optional: browser cookies file (YT_COOKIES_FILE=path) for geo/age blocks.
-    cookies_file = os.environ.get('YT_COOKIES_FILE')
-    if cookies_file and os.path.isfile(cookies_file):
-        ydl_opts['cookiefile'] = cookies_file
+    _apply_cookies(ydl_opts)
 
     posts_data = []
     channel_name = target_channel
