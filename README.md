@@ -11,9 +11,10 @@ Web app untuk crawling data publik **Instagram** dan **Facebook**, dengan:
 pip install -r requirements.txt
 ```
 
-> Instagram dan Facebook menolak crawling anonim yang agresif. Untuk hasil terbaik
-> set kredensial (lihat bagian **Instagram login**). `facebook-scraper` tidak
-> dipelihara dan sering rusak karena perubahan Meta; crawler tetap jalan dan
+> **Instagram sekarang memblokir crawling anonim** (profil bisa dibuka, tapi feed
+> post dikosongkan atau error `400`). Untuk hasil terbaik, buat file `.env` dari
+> `.env.example` dan isi `INSTAGRAM_USERNAME` / `INSTAGRAM_PASSWORD`. `facebook-scraper`
+> tidak dipelihara dan sering rusak karena perubahan Meta; crawler tetap jalan dan
 > melaporkan error yang jelas bila halaman tidak bisa diakses.
 
 ## Menjalankan
@@ -30,7 +31,10 @@ Variabel environment opsional:
 | `HOST` | Host bind (default `127.0.0.1`) |
 | `PORT` | Port (default `5000`) |
 | `FLASK_DEBUG` | Aktifkan debug mode (`1`/`true`). **Jangan** aktifkan di production. |
-| `INSTAGRAM_USERNAME` / `INSTAGRAM_PASSWORD` | Login Instagram untuk crawling yang lebih andal |
+| `INSTAGRAM_USERNAME` / `INSTAGRAM_PASSWORD` | Login Instagram untuk crawling yang lebih andal (**wajib** — Instagram memblokir akses anonim) |
+
+App otomatis membaca file `.env` (kalau ada) di samping `app.py`. Salin
+`.env.example` → `.env` lalu isi kredensialnya.
 
 ## Cara kerja
 

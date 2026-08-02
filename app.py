@@ -27,6 +27,34 @@ DATA_DIR = os.path.join(BASE_DIR, 'data')
 os.makedirs(DATA_DIR, exist_ok=True)
 
 
+def _load_dotenv():
+    """Minimal .env loader (no third-party dependency).
+
+    Reads KEY=VALUE lines from a .env file next to this script into the
+    process environment, without overriding variables already set.
+    """
+    path = os.path.join(BASE_DIR, '.env')
+    if not os.path.isfile(path):
+        return
+    try:
+        with open(path, encoding='utf-8-sig') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith('#') or '=' not in line:
+                    continue
+                key, _, value = line.partition('=')
+                key = key.strip()
+                value = value.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = value
+    except OSError:
+        pass
+
+
+_load_dotenv()
+
+
+
 def _migrate_legacy_csvs():
     """Move previously root-level crawl CSVs into the data directory (once)."""
     for path in glob.glob(os.path.join(BASE_DIR, '*.csv')):
